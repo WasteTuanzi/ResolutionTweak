@@ -1,0 +1,61 @@
+<Project>
+    <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk"/>
+
+    <PropertyGroup>
+        <TargetFramework>netstandard2.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <LangVersion>latest</LangVersion>
+        <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+        <IsPublishable>false</IsPublishable>
+        <EnableNETAnalyzers>true</EnableNETAnalyzers>
+        <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+        <RootNamespace>ResolutionTweak</RootNamespace>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <ModBuildFolder>mod/ResolutionTweak</ModBuildFolder>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Reference Include="HOOKS-Assembly-CSharp" HintPath="lib/HOOKS-Assembly-CSharp.dll"/>
+        <Reference Include="PUBLIC-Assembly-CSharp" HintPath="lib/PUBLIC-Assembly-CSharp.dll"/>
+        <PackageReference Include="BepInEx.Analyzers" Version="1.*" PrivateAssets="all"/>
+        <PackageReference Include="BepInEx.BaseLib" Version="5.4.21"/>
+        <PackageReference Include="BepInEx.Core" Version="5.4.17"/>
+        <PackageReference Include="Unity3D.UnityEngine.UI" Version="2018.3.5.1" />
+        <PackageReference Include="UnityEngine.Modules" Version="2020.3.38" IncludeAssets="compile"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ModAssetFiles Include="assets/**/*"/>
+        <ModPluginFiles Include="$(TargetPath)"/>
+        <ModContentFiles Include="shaders/**/*"/>
+        <ModContentFiles Include="text/**/*"/>
+    </ItemGroup>
+
+    <Target Name="BuildModFolder"
+            Inputs="@(ModAssetFiles);@(ModPluginFiles);@(ModContentFiles)"
+            Outputs="@(ModAssetFiles->'$(OutDir)$(ModBuildFolder)/%(RecursiveDir)%(Filename)%(Extension)');
+                     @(ModPluginFiles->'$(OutDir)$(ModBuildFolder)/plugins/%(Filename)%(Extension)');
+                     @(ModContentFiles->'$(OutDir)$(ModBuildFolder)/%(RecursiveDir)%(Filename)%(Extension)')">
+        <Copy SourceFiles="@(ModAssetFiles)" DestinationFolder="$(OutDir)$(ModBuildFolder)/%(RecursiveDir)"/>
+        <Copy SourceFiles="@(ModPluginFiles)" DestinationFolder="$(OutDir)$(ModBuildFolder)/plugins"/>
+        <Copy SourceFiles="@(ModContentFiles)" DestinationFolder="$(OutDir)$(ModBuildFolder)/%(RecursiveDir)"/>
+
+        <ItemGroup>
+            <FileWrites Include="@(ModAssetFiles->'$(OutDir)$(ModBuildFolder)/%(RecursiveDir)%(Filename)%(Extension)');
+                                   @(ModPluginFiles->'$(OutDir)$(ModBuildFolder)/plugins/%(Filename)%(Extension)');
+                                   @(ModContentFiles->'$(OutDir)$(ModBuildFolder)/%(RecursiveDir)%(Filename)%(Extension)')"/>
+        </ItemGroup>
+    </Target>
+
+    <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk"/>
+
+    <PropertyGroup>
+        <IncrementalCleanDependsOn>
+            BuildModFolder;
+            $(IncrementalCleanDependsOn)
+        </IncrementalCleanDependsOn>
+    </PropertyGroup>
+</Project>

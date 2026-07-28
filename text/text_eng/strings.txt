@@ -1,0 +1,22 @@
+Tuanzi.ResolutionTweak-name|ResolutionTweak
+Tuanzi.ResolutionTweak-description|Enables custom resolutions like 1080p, 2K, and allows sharpness adjustment to reduce blurriness and pixel distortion from non-integer scaling. Fully configurable.<LINE>Linux is theoretically supported but untested by the author.<LINE>IMPORTANT: Likely conflicts with other resolution mods (e.g., Sharpener), which may cause black screens or other serious issues.
+Resolution Settings|Resolution Settings
+Enable Shader Scaling|Enable Shader Scaling
+Off = Original Display|Off = Original Display
+Sharpness:|Sharpness:
+1 = Smooth, higher = Sharper|1 = Smooth, higher = Sharper
+Target Width:|Target Width:
+Target Height:|Target Height:
+Mode Description:|Mode Description:
+Off: Use original game display|Off: Use original game display
+On: GPU shader scaling + anti-aliasing|On: GPU shader scaling + anti-aliasing
+Sharpness: 1=Smooth, higher=Sharper|Sharpness: 1=Smooth, higher=Sharper
+Original Display|Original Display
+Shader|Shader
+Sharpness|Sharpness
+Current:|Current:
+Mode:|Mode:
+Screen:|Screen:
+Scale:|Scale:
+auto|auto
+ResolutionTweak|ResolutionTweak

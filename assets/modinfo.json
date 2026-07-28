@@ -1,0 +1,11 @@
+{
+  "id": "Tuanzi.ResolutionTweak",
+  "name": "ResolutionTweak",
+  "version": "1.1",
+  "authors": "WasteTuanzi",
+  "description": "使得雨世界支持自定义分辨率如1080p,2k,并且可以调整清晰度来减少模糊感,和像素非整数缩放的扭曲感,可自行配置\n目前只保证在16:9分辨率下正常工作,理论上Linux平台也可使用,但作者未测试过\n重要:与其他分辨率模组很可能冲突,导致黑屏等严重后果,如Sharpener",
+  "requirements": [],
+  "requirements_names": [],
+  "tags": ["Accessibility"],
+  "checksum_override_version": false
+}

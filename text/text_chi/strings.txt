@@ -1,0 +1,22 @@
+Tuanzi.ResolutionTweak-name|分辨率调整
+Tuanzi.ResolutionTweak-description|使得雨世界支持自定义分辨率如1080p、2K，并且可以调整清晰度来减少模糊感，和像素非整数缩放的扭曲感，可自行配置。<LINE>理论上Linux平台也可使用，但作者未测试过。<LINE>重要：与其他分辨率模组很可能冲突，导致黑屏等严重后果，如Sharpener。
+Resolution Settings|分辨率设置
+Enable Shader Scaling|启用着色器缩放
+Off = Original Display|关闭 = 原始显示
+Sharpness:|清晰度:
+1 = Smooth, higher = Sharper|1=平滑，越高越锐利
+Target Width:|目标宽度:
+Target Height:|目标高度:
+Mode Description:|模式说明:
+Off: Use original game display|关闭: 使用游戏原始显示
+On: GPU shader scaling + anti-aliasing|开启: GPU着色器缩放 + 抗锯齿
+Sharpness: 1=Smooth, higher=Sharper|清晰度: 1=平滑，越高越锐利
+Original Display|原始显示
+Shader|着色器
+Sharpness|清晰度
+Current:|当前:
+Mode:|模式:
+Screen:|屏幕:
+Scale:|缩放比例:
+auto|自动
+ResolutionTweak|分辨率调整

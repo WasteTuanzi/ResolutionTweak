@@ -6,6 +6,7 @@ Off = Original Display|Off = Original Display
 Sharpness:|Sharpness:
 1 = Smooth, higher = Sharper|1 = Smooth, higher = Sharper
 Target Width:|Target Width:
+Target Width|Target Width
 Target Height:|Target Height:
 Mode Description:|Mode Description:
 Off: Use original game display|Off: Use original game display
@@ -20,3 +21,5 @@ Screen:|Screen:
 Scale:|Scale:
 auto|auto
 ResolutionTweak|ResolutionTweak
+SHADER ON|SHADER ON
+SHADER OFF|SHADER OFF

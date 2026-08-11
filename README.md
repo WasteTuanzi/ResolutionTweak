@@ -66,8 +66,3 @@ This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
 
 - **Author**: WasteTuanzi
 - Special thanks to the Rain World modding community.
-
-## Links
-
-- [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=)
-- [Rain World Modding](https://rainworldmodding.com/)

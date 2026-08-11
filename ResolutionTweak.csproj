@@ -11,6 +11,11 @@
         <EnableNETAnalyzers>true</EnableNETAnalyzers>
         <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
         <RootNamespace>ResolutionTweak</RootNamespace>
+        <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+        <Configuration>Release</Configuration>
+        <Optimize>true</Optimize>
+        <DebugType>none</DebugType>
+        <DebugSymbols>false</DebugSymbols>
     </PropertyGroup>
 
     <PropertyGroup>
@@ -18,35 +23,42 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Compile Include="scripts\**\*.cs" />
+        <Compile Include="lib\**\*.cs" />
+
         <Reference Include="HOOKS-Assembly-CSharp" HintPath="lib/HOOKS-Assembly-CSharp.dll"/>
         <Reference Include="PUBLIC-Assembly-CSharp" HintPath="lib/PUBLIC-Assembly-CSharp.dll"/>
         <PackageReference Include="BepInEx.Analyzers" Version="1.*" PrivateAssets="all"/>
-        <PackageReference Include="BepInEx.BaseLib" Version="5.4.21"/>
-        <PackageReference Include="BepInEx.Core" Version="5.4.17"/>
+        <PackageReference Include="BepInEx.BaseLib" Version="5.4.17" />
+        <PackageReference Include="BepInEx.Core" Version="5.4.17.0" />
         <PackageReference Include="Unity3D.UnityEngine.UI" Version="2018.3.5.1" />
         <PackageReference Include="UnityEngine.Modules" Version="2020.3.38" IncludeAssets="compile"/>
+        <Compile Remove="decompiled_lib\**" />
     </ItemGroup>
 
     <ItemGroup>
         <ModAssetFiles Include="assets/**/*"/>
         <ModPluginFiles Include="$(TargetPath)"/>
-        <ModContentFiles Include="shaders/**/*"/>
-        <ModContentFiles Include="text/**/*"/>
+    </ItemGroup>
+
+    <ItemGroup>
+      <EmbeddedResource Remove="decompiled_lib\**" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <None Remove="decompiled_lib\**" />
     </ItemGroup>
 
     <Target Name="BuildModFolder"
             Inputs="@(ModAssetFiles);@(ModPluginFiles);@(ModContentFiles)"
             Outputs="@(ModAssetFiles->'$(OutDir)$(ModBuildFolder)/%(RecursiveDir)%(Filename)%(Extension)');
-                     @(ModPluginFiles->'$(OutDir)$(ModBuildFolder)/plugins/%(Filename)%(Extension)');
-                     @(ModContentFiles->'$(OutDir)$(ModBuildFolder)/%(RecursiveDir)%(Filename)%(Extension)')">
+                     @(ModPluginFiles->'$(OutDir)$(ModBuildFolder)/plugins/%(Filename)%(Extension)');">
         <Copy SourceFiles="@(ModAssetFiles)" DestinationFolder="$(OutDir)$(ModBuildFolder)/%(RecursiveDir)"/>
         <Copy SourceFiles="@(ModPluginFiles)" DestinationFolder="$(OutDir)$(ModBuildFolder)/plugins"/>
-        <Copy SourceFiles="@(ModContentFiles)" DestinationFolder="$(OutDir)$(ModBuildFolder)/%(RecursiveDir)"/>
 
         <ItemGroup>
             <FileWrites Include="@(ModAssetFiles->'$(OutDir)$(ModBuildFolder)/%(RecursiveDir)%(Filename)%(Extension)');
-                                   @(ModPluginFiles->'$(OutDir)$(ModBuildFolder)/plugins/%(Filename)%(Extension)');
-                                   @(ModContentFiles->'$(OutDir)$(ModBuildFolder)/%(RecursiveDir)%(Filename)%(Extension)')"/>
+                                   @(ModPluginFiles->'$(OutDir)$(ModBuildFolder)/plugins/%(Filename)%(Extension)');"/>
         </ItemGroup>
     </Target>
 

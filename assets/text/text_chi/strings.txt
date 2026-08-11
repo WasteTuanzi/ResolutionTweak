@@ -6,6 +6,7 @@ Off = Original Display|关闭 = 原始显示
 Sharpness:|清晰度:
 1 = Smooth, higher = Sharper|1=平滑，越高越锐利
 Target Width:|目标宽度:
+Target Width|目标宽度
 Target Height:|目标高度:
 Mode Description:|模式说明:
 Off: Use original game display|关闭: 使用游戏原始显示
@@ -20,3 +21,5 @@ Screen:|屏幕:
 Scale:|缩放比例:
 auto|自动
 ResolutionTweak|分辨率调整
+SHADER ON|着色器 开
+SHADER OFF|着色器 关

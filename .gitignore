@@ -482,3 +482,17 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# ===== ResolutionTweak: 不分发的本地内容 =====
+# 反编译的游戏源码与构建产物：含 Videocult 版权内容，且体积巨大
+decompiled_lib/
+artifacts/
+ResolutionTweakCover/
+
+# 游戏程序集：编译需要，但属于游戏版权文件，不随仓库分发。
+# 获取方式见 README 的「Building from Source」一节。
+lib/*.dll
+!lib/RWInputDisplay.dll
+
+# 内部工作记录（含本机绝对路径与调查细节）
+Agent.md

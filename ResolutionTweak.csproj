@@ -19,7 +19,14 @@
     </PropertyGroup>
 
     <PropertyGroup>
+        <!-- 本地打包副本（artifacts 下，留着给 zip / Workshop 上传用） -->
         <ModBuildFolder>mod/ResolutionTweak</ModBuildFolder>
+
+        <!-- 雨世界模组目录：构建时直接把整个 mod 文件夹部署到这里，不用再手动搬文件。
+             目标目录不存在时会自动跳过（例如换机器、没装游戏），只生成本地副本。
+             换路径：dotnet build -p:RainWorldModsDir="<你的 mods 目录>" -->
+        <RainWorldModsDir Condition="'$(RainWorldModsDir)' == ''">F:\Steam\steamapps\common\Rain World\RainWorld_Data\StreamingAssets\mods</RainWorldModsDir>
+        <ModFolderName>ResolutionTweak</ModFolderName>
     </PropertyGroup>
 
     <ItemGroup>
@@ -51,22 +58,51 @@
 
     <Target Name="BuildModFolder"
             Inputs="@(ModAssetFiles);@(ModPluginFiles);@(ModContentFiles)"
-            Outputs="@(ModAssetFiles->'$(OutDir)$(ModBuildFolder)/%(RecursiveDir)%(Filename)%(Extension)');
-                     @(ModPluginFiles->'$(OutDir)$(ModBuildFolder)/plugins/%(Filename)%(Extension)');">
-        <Copy SourceFiles="@(ModAssetFiles)" DestinationFolder="$(OutDir)$(ModBuildFolder)/%(RecursiveDir)"/>
-        <Copy SourceFiles="@(ModPluginFiles)" DestinationFolder="$(OutDir)$(ModBuildFolder)/plugins"/>
+            Outputs="@(ModAssetFiles->'$(LocalModDir)/%(RecursiveDir)%(Filename)%(Extension)');
+                     @(ModPluginFiles->'$(LocalModDir)/plugins/%(Filename)%(Extension)');">
+        <!-- 用 PowerShell Copy-Item 代替 MSBuild <Copy> 任务:后者在本机会在覆盖已有文件时
+             触发 Stack Overflow (DeleteFilePrivate),导致部署复制崩溃、产物停留旧版。 -->
+        <Exec Command="powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)tools\CopyModAssets.ps1&quot; -AssetsDir &quot;$(MSBuildProjectDirectory)\assets&quot; -DeployDir &quot;$(LocalModDir)&quot; -PluginDll &quot;$(TargetPath)&quot;" />
 
+        <!-- 雨世界 InGameTranslator 用 Regex.Split(text, "\r\n") 解析 strings.txt,行尾必须是 CRLF,
+             写成 LF 会导致整个文件被当成一行、只有第一条键生效(本地化全部回退英文键)。
+             拷贝后统一规范化行尾,杜绝源文件被工具改写成 LF 后部署出错。 -->
+        <Exec Command="powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)tools\NormalizeTextEol.ps1&quot; -Dir &quot;$(LocalModDir)&quot;"
+              Condition="Exists('$(MSBuildThisFileDirectory)tools\NormalizeTextEol.ps1')" />
+
+        <!-- FileWrites 只登记 artifacts 里的本地副本：dotnet clean 不会跑去删游戏目录里的文件。 -->
         <ItemGroup>
-            <FileWrites Include="@(ModAssetFiles->'$(OutDir)$(ModBuildFolder)/%(RecursiveDir)%(Filename)%(Extension)');
-                                   @(ModPluginFiles->'$(OutDir)$(ModBuildFolder)/plugins/%(Filename)%(Extension)');"/>
+            <FileWrites Include="@(ModAssetFiles->'$(LocalModDir)/%(RecursiveDir)%(Filename)%(Extension)');
+                                   @(ModPluginFiles->'$(LocalModDir)/plugins/%(Filename)%(Extension)');"/>
         </ItemGroup>
+    </Target>
+
+    <!-- 单独一个目标直连部署到游戏（游戏运行中 DLL 可能被占用，关掉游戏再构建）。
+         只有 mods 目录真实存在才启用，避免在别的机器上把文件丢进凭空拼出来的路径。
+         独立做增量检查：游戏目录里的文件被删/变旧时会自动重新部署。
+         必须拆成独立目标，不能把两组 transform 塞进同一个 Outputs —— 不部署时
+         两条 transform 会变成同一个表达式，MSBuild 的 TargetUpToDateChecker 会抛 MSB0001。 -->
+    <Target Name="DeployToGameMods"
+            Condition="'$(DeployToGame)' == 'true'"
+            Inputs="@(ModAssetFiles);@(ModPluginFiles)"
+            Outputs="@(ModAssetFiles->'$(GameModDir)/%(RecursiveDir)%(Filename)%(Extension)');
+                     @(ModPluginFiles->'$(GameModDir)/plugins/%(Filename)%(Extension)');">
+        <Exec Command="powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)tools\CopyModAssets.ps1&quot; -AssetsDir &quot;$(MSBuildProjectDirectory)\assets&quot; -DeployDir &quot;$(GameModDir)&quot; -PluginDll &quot;$(TargetPath)&quot;" />
+        <Exec Command="powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)tools\NormalizeTextEol.ps1&quot; -Dir &quot;$(GameModDir)&quot;"
+              Condition="Exists('$(MSBuildThisFileDirectory)tools\NormalizeTextEol.ps1')" />
     </Target>
 
     <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk"/>
 
     <PropertyGroup>
+        <!-- OutDir 由 Sdk.targets 定义，所以放在 Import 之后求值。 -->
+        <LocalModDir>$(OutDir)$(ModBuildFolder)</LocalModDir>
+        <DeployToGame Condition="'$(DeployToGame)' == '' And Exists('$(RainWorldModsDir)')">true</DeployToGame>
+        <GameModDir Condition="'$(GameModDir)' == ''">$(RainWorldModsDir)\$(ModFolderName)</GameModDir>
+
         <IncrementalCleanDependsOn>
             BuildModFolder;
+            DeployToGameMods;
             $(IncrementalCleanDependsOn)
         </IncrementalCleanDependsOn>
     </PropertyGroup>

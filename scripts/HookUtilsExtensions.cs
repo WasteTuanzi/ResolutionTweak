@@ -284,4 +284,24 @@ public static class HookUtilsExtensions
             valueParam
         ).Compile();
     }
+
+    /// <summary>
+    /// 为静态属性创建只读 Getter 委托（用于无 setter 的只读静态属性）
+    /// </summary>
+    /// <typeparam name="TProperty">属性的类型</typeparam>
+    /// <param name="property">目标静态属性的 PropertyInfo</param>
+    /// <returns>
+    /// 生成的 Getter 委托：Func&lt;TProperty&gt;
+    /// 调用方式：TProperty value = getter()
+    /// </returns>
+    /// <remarks>
+    /// 与 <see cref="CreateStaticAccessor{TProperty}"/> 不同，此方法只生成 getter，
+    /// 适用于没有公开 setter 的只读静态属性（如计算属性）。
+    /// </remarks>
+    public static Func<TProperty> CreateStaticGetter<TProperty>(this PropertyInfo property)
+    {
+        return Expression.Lambda<Func<TProperty>>(
+            Expression.Property(null, property)
+        ).Compile();
+    }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Menu;
 using Menu.Remix;
 using Menu.Remix.MixedUI;
@@ -8,6 +9,24 @@ namespace Tuanzi.ResolutionTweak;
 
 public sealed partial class ResolutionTweakPlugin
 {
+    // 像素边缘预测 · 原生确认框（Menu.DialogBoxNotify 风格，带「继续」按钮）
+    // 在 OptionsMenu 切到该模式时弹出；文案说明性能与 UI 抖动代价；需点「继续」才关闭。
+    // 整体按雨世界菜单 UI 绘制（深色圆角框 + 压暗背景 + 原生按钮），非自绘 GUI。
+    private static MenuDialogBox? _edgePredDialog;
+    /// <summary>游戏内选项页里的「目标宽度」输入框,全屏时由 Update Hook 置灰。</summary>
+    private static OpUpdown? _gameMenuTargetWidthUpdown;
+    private static MenuLabel? _gameMenuTargetWidthLabel;
+    private static bool? _lastWidthAutoState;
+    private const string EdgePredSignal = "EDGEPRED_CONTINUE";
+    // 弹窗正文走本地化:键放在 mod 的 strings.txt(短字符串表),
+    // 由 menu.Translate 按当前语言(中文/英文)取对应文案;用 <LINE> 强制两行断行,观感与原先一致
+    private const string EdgePredNoticeKey = "EdgePred Notice";
+    // 本模组只提供中/英两份 strings.txt;其他语言查不到该键时 Translate 会原样返回键名,
+    // 若直接用就会把 "EdgePred Notice" 这种内部键名显示给玩家,故回退到英文正文(与 text_eng 一致)。
+    private const string EdgePredNoticeFallback =
+        "\"Pixel Edge Prediction\" uses more performance than \"Pixel Perfect Smooth\",<LINE>" +
+        "and may cause slight UI text jitter. Recommended only for pixel-art enthusiasts.";
+
     private const int TargetWidthMin = 1366;
     private const int TargetWidthMax = 7680;
 
@@ -45,7 +64,10 @@ public sealed partial class ResolutionTweakPlugin
 
     /// <summary>
     /// 在雨世界本体设置菜单(OptionsMenu)中,把本模组选项放到「屏幕」分辨率列与「保存文件」列的中间空隙区。
-    /// 排版:顶部标题与「SCREEN」同列,开关与「全屏」按钮同一行,字段 Label 在上、控件在下一行,且 Label 居中。
+    /// 排版:顶部标题与「SCREEN」同列,字段 Label 在上、控件在下一行,且 Label 居中。
+    /// 缩放模式是总开关,放在最上方;OpComboBox 展开时列表向下延伸约 70px
+    /// (控件 y>70 时列表一律向下,见 <see cref="Menu.Remix.MixedUI.OpComboBox"/>._OpenList),
+    /// 因此下拉与下一行控件之间留足 70px+ 空白,不会遮住「目标宽度」等控件(曾经因此冲突过)。
     /// </summary>
     /// <param name="menu">雨世界设置菜单实例。</param>
     /// <param name="x0">本模组列应放置的左缘 x 坐标,由 <see cref="SpaceSaveFilesEvenly"/> 计算得出。</param>
@@ -60,19 +82,148 @@ public sealed partial class ResolutionTweakPlugin
         page.subObjects.Add(new MenuLabel(menu, page, menu.Translate("ResolutionTweak"), new Vector2(x0, 660f),
             new Vector2(150f, 30f), false, null));
 
-        //「着色器缩放」做成与全屏按钮相同的按钮样式,点击切换;与「全屏」同一行
-        page.subObjects.Add(new ShaderToggleButton(menu, page, new Vector2(x0, 620f), new Vector2(150f, 30f)));
+        //缩放模式下拉(最近邻/像素平滑/颗粒 x2 三选一),总开关放列最上方:
+        //下拉框本体高 24,展开列表向下延伸 70px(3 项 × 20px + 10),
+        //下一行控件必须留在列表底端(y-70=492)之下并留余量。
+        page.subObjects.Add(new MenuLabel(menu, page, menu.Translate("Scaling Mode:"), new Vector2(x0, 642f),
+            new Vector2(150f, 20f), false, null));
+        AddScalingModeCombo(menu, page, opts, new Vector2(x0, 602f), 150f);
 
         //各 Label 与控件同宽且同中心线(x0+75=505),彼此居中对齐;行与行之间留足间隙
-        page.subObjects.Add(new MenuLabel(menu, page, menu.Translate("Target Width"), new Vector2(x0, 590f),
-            new Vector2(150f, 20f), false, null));
-        AddTargetWidthUpdown(menu, page, opts, new Vector2(x0 + 10f, 540f));
+        _gameMenuTargetWidthLabel = new MenuLabel(menu, page, menu.Translate("Target Width"), new Vector2(x0-40f, 505f),
+            new Vector2(150f, 20f), false, null);
+        page.subObjects.Add(_gameMenuTargetWidthLabel);
+        AddTargetWidthUpdown(menu, page, opts, new Vector2(x0 + 80f, 500f));
 
-        page.subObjects.Add(new MenuLabel(menu, page, menu.Translate("Sharpness"), new Vector2(x0, 510f),
+        page.subObjects.Add(new MenuLabel(menu, page, menu.Translate("Sharpness"), new Vector2(x0, 478f),
             new Vector2(150f, 20f), false, null));
-        page.subObjects.Add(new RTSlider(menu, page, "", new Vector2(x0, 470f), new Vector2(130f, 30f),
+        //像素边缘预测 / 最近邻模式下清晰度是无效参数,滑块置灰
+        page.subObjects.Add(new RTSlider(menu, page, "", new Vector2(x0 + 10f, 445f), new Vector2(130f, 30f),
             SharpnessSliderID,
-            () => !(Instance?.Options.UseShaderScaling.Value ?? true)));
+            () => !(Instance?.Options?.SharpnessEnabled ?? true)));
+    }
+
+    /// <summary>
+    /// 缩放模式下拉:直接内嵌 Remix 的 OpComboBox,通过 MenuTabWrapper/UIelementWrapper 包进原生设置页。
+    /// 配置里存稳定 ID(Nearest/Smooth/EdgePred),界面显示翻译后的名称;选中后立即保存并重新应用分辨率。
+    /// 注意 UIconfig 同一时刻只能绑定一个 UI 元素(cfgEntry.BoundUIconfig),若 Remix 菜单正占用则跳过本次生成。
+    /// </summary>
+    /// <param name="menu">雨世界设置菜单实例。</param>
+    /// <param name="page">要添加控件的页面。</param>
+    /// <param name="opts">本模组配置对象。</param>
+    /// <param name="pos">下拉框左下角位置(UIelement 锚点为左下,元素体 = [pos.y, pos.y+24])。</param>
+    /// <param name="width">下拉框宽度。</param>
+    private static void AddScalingModeCombo(OptionsMenu menu, Page page, ResolutionOptions opts,
+        Vector2 pos, float width)
+    {
+        if (opts.ScalingMode.BoundUIconfig != null) return;
+
+        var tabWrapper = new MenuTabWrapper(menu, page);
+        page.subObjects.Add(tabWrapper);
+
+        var combo = new OpComboBox(opts.ScalingMode, pos, width, BuildModeItems(menu.Translate));
+        // 与 Remix 配置页一致：最多展开 4 行，超出部分由 OpComboBox 自带滚动条 +
+        // 鼠标滚轮处理。原生 Options 页每行 30px，4 行不会压到下面的清晰度滑块。
+        combo.listHeight = 4;
+        // 包进 MenuTabWrapper 后 ConfigContainer 不会代写配置,这里显式回写
+        combo.OnValueUpdate += (cfg, value, oldValue) =>
+        {
+            var plugin = ResolutionTweakPlugin.Instance;
+            if (plugin?.Options == null) return;
+            if (value != ResolutionOptions.ModeNearest &&
+                value != ResolutionOptions.ModeSmooth &&
+                value != ResolutionOptions.ModeEdgePred &&
+                value != ResolutionOptions.ModeFiveTap) return;
+            if (plugin.Options.ScalingMode.Value == value) return;
+            plugin.Options.ScalingMode.Value = value;
+            plugin.SaveGameConfig();
+            plugin.ApplyResolution();
+            // 切到「像素边缘预测」时，弹雨世界原生确认框（带「继续」按钮），说明性能代价
+            if (value == ResolutionOptions.ModeEdgePred)
+                ShowEdgePredNotice(menu, page);
+        };
+        _ = new UIelementWrapper(tabWrapper, combo);
+    }
+
+    /// <summary>
+    /// 在 OptionsMenu 中弹出一个雨世界原生确认框（<see cref="Menu.DialogBoxNotify"/>），
+    /// 自带「继续」按钮（文字取自游戏翻译键 CONTINUE，中文版即「继续」），整体按雨世界菜单 UI 绘制：
+    /// 压暗背景 + 居中深色圆角框 + 原生按钮。文案说明像素边缘预测的性能与 UI 抖动代价。
+    /// 重复调用不会叠加多个框。
+    /// </summary>
+    /// <param name="menu">雨世界设置菜单实例。</param>
+    /// <param name="page">当前页面（确认框作为子对象挂其上）。</param>
+    private static void ShowEdgePredNotice(OptionsMenu menu, Page page)
+    {
+        if (_edgePredDialog != null) return;
+
+        // 正文按当前语言翻译,再按内容自动计算框尺寸(雨世界菜单坐标系固定 1366x768,居中偏上)
+        string notice = menu.Translate(EdgePredNoticeKey);
+        if (notice == EdgePredNoticeKey) notice = EdgePredNoticeFallback; // 未翻译的语言回退英文
+        Vector2 size = DialogBoxNotify.CalculateDialogBoxSize(notice, false);
+        float posX = 683f - size.x / 2f;
+        const float posY = 224f;
+        var dlg = new DialogBoxNotify(menu, page, notice, EdgePredSignal,
+            new Vector2(posX, posY), size, false);
+        page.subObjects.Add(dlg);
+        _edgePredDialog = dlg;
+        Instance?.Logger.LogInfo("[EdgePred] Showing native notice dialog (Menu.DialogBoxNotify)");
+    }
+
+    /// <summary>关闭并清理像素边缘预测的原生确认框（点击「继续」时调用）。</summary>
+    private static void CloseEdgePredNotice()
+    {
+        if (_edgePredDialog == null) return;
+        var dlg = _edgePredDialog;
+        _edgePredDialog = null;
+        dlg.RemoveSprites();                  // 移除 darkSprite / roundedRect / label / 继续按钮
+        dlg.owner?.subObjects.Remove(dlg);    // 从页面子对象列表移除对话框自身
+    }
+
+    /// <summary>
+    /// Hook <see cref="OptionsMenu.Update"/>：全屏时把「目标宽度」输入框置灰。
+    /// 全屏分辨率由模组自动取显示器最大同比例模式，玩家无需也不能手设；
+    /// 在设置页里切换全屏/窗口后会立刻跟着变，不用重进菜单。
+    /// </summary>
+    private static void OnOptionsMenuUpdate(On.Menu.OptionsMenu.orig_Update orig, OptionsMenu self)
+    {
+        orig(self);
+        bool auto = Instance?.TargetWidthIsAuto ?? false;
+        if (_gameMenuTargetWidthUpdown != null)
+            _gameMenuTargetWidthUpdown.greyedOut = auto;
+
+        // 只在状态翻转时改标签文字,避免每帧重绘 MenuLabel 纹理。
+        if (_lastWidthAutoState == auto || _gameMenuTargetWidthLabel == null) return;
+        _lastWidthAutoState = auto;
+        string label = self.Translate("Target Width");
+        _gameMenuTargetWidthLabel.text = auto ? $"{label} ({self.Translate("auto")})" : label;
+    }
+
+    /// <summary>
+    /// Hook <see cref="OptionsMenu.Singal"/>：拦截像素边缘预测确认框「继续」按钮的信号。
+    /// 收到自定义信号时关闭对话框并直接返回（游戏不认识此信号，不转发给原生逻辑）。
+    /// </summary>
+    private static void OptionsMenu_Singal(On.Menu.OptionsMenu.orig_Singal orig, OptionsMenu self,
+        MenuObject sender, string message)
+    {
+        if (message == EdgePredSignal)
+        {
+            CloseEdgePredNotice();
+            return;
+        }
+        orig(self, sender, message);
+    }
+
+    /// <summary>构造缩放模式下拉的候选项(配置存稳定 ID,界面显示翻译名)。</summary>
+    private static List<ListItem> BuildModeItems(Func<string, string> translate)
+    {
+        return new List<ListItem>
+        {
+            new ListItem(ResolutionOptions.ModeNearest, translate("Nearest Neighbor"), 0),
+            new ListItem(ResolutionOptions.ModeSmooth, translate("Pixel Perfect Smooth"), 1),
+            new ListItem(ResolutionOptions.ModeEdgePred, translate("Pixel Edge Prediction"), 2),
+            new ListItem(ResolutionOptions.ModeFiveTap, translate("5-Tap (Hyllian)"), 3)
+        };
     }
 
     /// <summary>
@@ -83,7 +234,7 @@ public sealed partial class ResolutionTweakPlugin
     /// <param name="menu">雨世界设置菜单实例。</param>
     /// <param name="page">要添加控件的页面。</param>
     /// <param name="opts">本模组配置对象。</param>
-    /// <param name="pos">输入框左上角位置。</param>
+    /// <param name="pos">输入框左下角位置(UIelement 锚点为左下,元素体 = [pos.y, pos.y+30])。</param>
     private static void AddTargetWidthUpdown(OptionsMenu menu, Page page, ResolutionOptions opts, Vector2 pos)
     {
         if (opts.TargetWidth.BoundUIconfig != null) return;
@@ -91,7 +242,8 @@ public sealed partial class ResolutionTweakPlugin
         var tabWrapper = new MenuTabWrapper(menu, page);
         page.subObjects.Add(tabWrapper);
 
-        var updown = new OpUpdown(opts.TargetWidth, new Vector2(pos.x, pos.y), 130f);
+        var updown = new OpUpdown(opts.TargetWidth, new Vector2(pos.x, pos.y), 80f);
+        _gameMenuTargetWidthUpdown = updown;
         updown.OnValueChanged += (upconfig, value, oldValue) =>
         {
             var plugin = ResolutionTweakPlugin.Instance;
@@ -282,39 +434,6 @@ public sealed partial class ResolutionTweakPlugin
         {
             base.Update();
             buttonBehav.greyedOut = _greyedOutWhen();
-        }
-    }
-
-    /// <summary>「着色器缩放」开关,同全屏按钮风格:点击切换,文本显示当前状态。</summary>
-    private sealed class ShaderToggleButton : SimpleButton
-    {
-        /// <summary>创建着色器缩放开关按钮。</summary>
-        /// <param name="menu">所属菜单。</param>
-        /// <param name="owner">所属菜单对象。</param>
-        /// <param name="pos">左上角位置。</param>
-        /// <param name="size">尺寸。</param>
-        public ShaderToggleButton(global::Menu.Menu menu, MenuObject owner, Vector2 pos, Vector2 size)
-            : base(menu, owner, "", "RT_SHADER", pos, size)
-        {
-        }
-
-        /// <summary>每帧把按钮文本刷新为当前开关状态。</summary>
-        public override void Update()
-        {
-            base.Update();
-            var on = ResolutionTweakPlugin.Instance?.Options?.UseShaderScaling.Value ?? false;
-            menuLabel.text = menu.Translate(on ? "SHADER ON" : "SHADER OFF");
-        }
-
-        /// <summary>点击时切换着色器缩放开关,保存并立即应用。</summary>
-        public override void Clicked()
-        {
-            base.Clicked();
-            var plugin = ResolutionTweakPlugin.Instance;
-            if (plugin?.Options == null) return;
-            plugin.Options.UseShaderScaling.Value = !plugin.Options.UseShaderScaling.Value;
-            plugin.SaveGameConfig();
-            plugin.ApplyResolution();
         }
     }
 }

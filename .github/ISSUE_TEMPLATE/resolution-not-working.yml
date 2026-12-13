@@ -24,6 +24,17 @@ The mod must be enabled there before its extra settings appear on the OPTIONS pa
 
 - [ ] Yes, enabled in Remix
 
+**If the REMIX page says "This mod does not have its own Remix interface or configurations"**
+That message means the mod did not load at all, not that it has no settings.
+This is usually a BepInEx problem. On Linux/SteamOS/Steam Deck/Steam Machine,
+set this Steam launch option first:
+
+```
+WINEDLLOVERRIDES="winhttp=n,b" %command%
+```
+
+- [ ] I set the launch option above (Linux/SteamOS only)
+
 **Which resolutions can you pick right now?**
 List what the OPTIONS page actually offers.
 

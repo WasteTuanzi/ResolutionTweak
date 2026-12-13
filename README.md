@@ -22,9 +22,38 @@ Subscribe to the mod on the Steam Workshop. It will automatically download and i
 
 ### Manual Installation
 
-1. Download the latest release from the [Releases](https://github.com/yourusername/ResolutionTweak/releases) page.
+1. Download the latest release from the [Releases](https://github.com/WasteTuanzi/ResolutionTweak/releases) page.
 2. Extract the contents into your Rain World `mods` folder.
-3. Enable the mod in the game's mod menu.
+3. Enable the mod in the game's mod menu, then **restart the game**.
+
+### Linux / SteamOS / Steam Deck / Steam Machine
+
+Rain World is a Windows game, so on these systems it runs through Proton. By
+default Proton blocks the `winhttp.dll` proxy that BepInEx uses to start. If
+BepInEx never starts, **no mod loads at all**: the REMIX page will say this mod
+has no configuration and the OPTIONS page will show only the vanilla
+resolutions. That is not a bug in this mod.
+
+To allow BepInEx to load, set this Steam launch option for the game:
+
+```
+WINEDLLOVERRIDES="winhttp=n,b" %command%
+```
+
+Right-click Rain World in Steam → Properties → Launch Options. This is the
+setup used and tested on Linux (including Hyprland); Steam Deck and Steam
+Machine are not separately tested. See the
+[BepInEx Proton/Wine guide](https://docs.bepinex.dev/articles/advanced/proton_wine.html)
+for the equivalent `winecfg` method.
+
+To confirm that mods are actually loading, check whether this file exists:
+
+```
+~/.local/share/Steam/steamapps/common/Rain World/BepInEx/LogOutput.log
+```
+
+No log file means BepInEx did not start. If you still have problems, attach
+that log when opening an issue.
 
 ## Configuration
 
@@ -120,7 +149,7 @@ math is unchanged, so output stays bit-identical for the original three modes
 | Platform | Status |
 |----------|--------|
 | Windows | ✅ Fully tested |
-| Linux | ⚠️ Should work, untested |
+| Linux | ✅ Tested on Linux/Hyprland with the Proton launch option above; Steam Deck and Steam Machine untested |
 
 ## Building from Source
 

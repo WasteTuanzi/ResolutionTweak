@@ -28,39 +28,14 @@ public sealed partial class ResolutionTweakPlugin : BaseUnityPlugin
     const float AspectRatioTolerance = 0.05f;
 
     /// <summary>
-    /// 是否运行在 Steam Deck 上。雨世界本体在启动时用 Steam API 检测 Deck,
-    /// 强制把分辨率设为 16:10 的 1229x768(resolution=4),因此本模组在 Deck 上
-    /// 应以 16:10 渲染为准,避免被本体或用户配置切成其它比例再拉伸。
-    /// </summary>
-    private bool OnSteamDeck
-    {
-        get
-        {
-            if (RainWorldOptions.isOnSteamDeck) return true;
-            // 反射兜底:不同版本字段名/可见性可能不同,读不到就当不是 Deck
-            try
-            {
-                var f = typeof(RainWorldOptions).GetField("isOnSteamDeck",
-                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-                return f is { } && (bool)f.GetValue(null);
-            }
-            catch
-            {
-                return false;
-            }
-        }
-    }
-
-    /// <summary>
     /// 当前应使用的目标分辨率:全屏时取最接近配置比例的显示器原生分辨率,窗口化时按目标宽度计算。
-    /// Steam Deck 上无论全屏/窗口都强制 16:10(掌机内屏 1280x800)。
     /// </summary>
     public IntVector2 TargetResolution
     {
         get
         {
             if (GameOptions.fullScreen)
-                return OnSteamDeck ? GetDeckFullScreenResolution() : GetBestFullScreenResolution();
+                return GetBestFullScreenResolution();
             return GetWindowedScreenResolution();
         }
     }
@@ -188,9 +163,6 @@ public sealed partial class ResolutionTweakPlugin : BaseUnityPlugin
                        $"config={ModOptions.ScalingMode.Value}, renderMode={_renderMode}");
     }
 
-    /// <summary>Steam Deck 原生屏幕比例(1280x800 = 16:10)。</summary>
-    private const float DeckAspect = 1280f / 800f;
-
     /// <summary>全屏模式下,取与游戏所选比例匹配的显示器分辨率(避免拉伸)。</summary>
     /// <returns>推荐的全屏分辨率;无可用分辨率时退回 1920x1080。</returns>
     private IntVector2 GetBestFullScreenResolution()
@@ -221,35 +193,12 @@ public sealed partial class ResolutionTweakPlugin : BaseUnityPlugin
         return best.x > 0 ? best : fallback;
     }
 
-    /// <summary>
-    /// Steam Deck 专用:全屏强制 16:10,取显示器支持的最大 16:10 模式放大;
-    /// 无同比例模式(如接 16:9 电视)时按 16:10 从显示器高度派生。
-    /// </summary>
-    private IntVector2 GetDeckFullScreenResolution()
-    {
-        const float aspect = DeckAspect;
-        var best = new IntVector2(0, 0);
-        foreach (var res in Screen.resolutions)
-        {
-            var resAspect = (float)res.width / res.height;
-            if (Mathf.Abs(resAspect - aspect) >= AspectRatioTolerance) continue;
-            if (res.width * res.height > best.x * best.y)
-                best = new IntVector2(res.width, res.height);
-        }
-        if (best.x > 0) return best;
-
-        var cur = Screen.currentResolution;
-        if (cur.width > 0 && cur.height > 0)
-            return new IntVector2((int)(cur.height * aspect + 0.5f), cur.height);
-        return new IntVector2((int)(800f * aspect), 800);
-    }
-
     /// <summary>窗口化模式下,按用户配置的目标宽度(受显示器高度约束)计算目标分辨率。</summary>
     /// <returns>窗口化目标分辨率(整数像素)。</returns>
     private IntVector2 GetWindowedScreenResolution()
     {
-        // 渲染比例:Steam Deck 上强制 16:10,否则取游戏当前所选比例
-        float aspect = OnSteamDeck ? DeckAspect : RainWorldOptions.screenResolutions[GameOptions.resolution].x / RainWorldOptions.screenResolutions[GameOptions.resolution].y;
+        // 渲染比例取游戏当前所选比例
+        float aspect = RainWorldOptions.screenResolutions[GameOptions.resolution].x / RainWorldOptions.screenResolutions[GameOptions.resolution].y;
         var maxResolution = Screen.currentResolution;
         //防止高度超过显示器高度
         var width = Mathf.Min(ModOptions.TargetWidth.Value, maxResolution.height * aspect);

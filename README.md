@@ -30,9 +30,10 @@ Subscribe to the mod on the Steam Workshop. It will automatically download and i
 
 Rain World is a Windows game, so on these systems it runs through Proton. By
 default Proton blocks the `winhttp.dll` proxy that BepInEx uses to start. If
-BepInEx never starts, **no mod loads at all**: the REMIX page will say this mod
-has no configuration and the OPTIONS page will show only the vanilla
-resolutions. That is not a bug in this mod.
+BepInEx never starts, **no code mod loads at all**: the REMIX page will say this
+mod has no configuration and OPTIONS will show only the vanilla resolutions.
+Enabling the mod's files in the REMIX list is separate from the BepInEx plugin
+actually running. That is not a bug in this mod.
 
 To allow BepInEx to load, set this Steam launch option for the game:
 

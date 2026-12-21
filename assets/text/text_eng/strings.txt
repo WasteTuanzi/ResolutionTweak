@@ -1,12 +1,17 @@
 Tuanzi.ResolutionTweak-name|ResolutionTweak
-Tuanzi.ResolutionTweak-description|Lets Rain World run at custom resolutions (1080p, 2K, 4K...) and fixes the two things that ruin scaled pixel art: blurriness, and the distortion you get from non-integer scaling. Everything is configurable in the game's own Options menu.<LINE>- In fullscreen, the best display resolution is picked automatically; Target Width only applies to windowed mode.<LINE>- Only guaranteed to work at 16:9. Other aspect ratios may letterbox or stretch.<LINE>- Linux: should work in theory, but the author has no Linux setup to test on.<LINE>- Steam Deck: forced to 16:10 (internal screen 1280x800); the built-in display gains little, the real benefit is when docked to a big screen.<LINE>- IMPORTANT: very likely to conflict with other resolution mods (e.g. Sharpener) - black screen or worse.
+Tuanzi.ResolutionTweak-description|Keeps Rain World's logical resolution and renders its finished frame once at the display resolution. Choose from four single-pass pixel-art filters.<LINE>- Fullscreen uses the display's native resolution; Target Width only applies to windowed mode.<LINE>- Linux: should work in theory, but the author has no Linux setup to test on.<LINE>- Steam Deck and Steam Machine are not separately tested.<LINE>- IMPORTANT: very likely to conflict with other resolution mods (e.g. Sharpener).
 Resolution Settings|Resolution Settings
 Sharpness:|Sharpness:
 1 = Smooth, higher = Sharper|1 = Smooth, higher = Sharper
 Target Width:|Target Width:
 Target Width|Target Width
 Target Height:|Target Height:
+Resizable Window:|Resizable Window:
+Resizable Window|Resizable Window
+Scaling Mode|Scaling Mode
+Width (auto)|Width (auto)
 Mode Description:|Mode Description:
+Mode|Mode
 Sharpness|Sharpness
 Current:|Current:
 Mode:|Mode:
@@ -16,11 +21,10 @@ Scaling Mode:|Scaling Mode:
 Nearest Neighbor|Nearest
 Pixel Perfect Smooth|Smooth
 Pixel Edge Prediction|Edge Prediction
-Nearest: No shader, point sampling|Nearest: No shader, point sampling
-Smooth: Nearest/bilinear hybrid, sharpness adjustable|Smooth: Nearest/bilinear hybrid, sharpness adjustable
-EdgePred: RotSprite 2x only, point sampled by the game|Edge Prediction: RotSprite 2x only, point sampled by the game
+Nearest: Exact pixel centres, single pass|Nearest: Exact pixel centres, single pass
+Smooth: Sub-pixel smooth filter, sharpness adjustable|Smooth: Sub-pixel smooth filter, sharpness adjustable
 Capped by Display Height|Capped by display height
-EdgePred Notice|"Pixel Edge Prediction" uses more performance than "Pixel Perfect Smooth",<LINE>and may cause slight UI text jitter. Recommended only for pixel-art enthusiasts.
 Fullscreen Auto|Auto in fullscreen
 5-Tap (Hyllian)|5-Tap (Hyllian)
-FiveTap: Hyllian 5-tap, cheap, needs integer scale|FiveTap: Hyllian 5-tap reconstruction, cheap and stable, best at integer scale
+FiveTap: Single-pass 5-tap reconstruction, works at any scale|FiveTap: Single-pass 5-tap reconstruction, works at any scale
+EdgePred: Scale2x with colour tolerance|EdgePred: Scale2x with colour tolerance

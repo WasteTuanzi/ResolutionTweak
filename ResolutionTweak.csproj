@@ -41,6 +41,11 @@
         <PackageReference Include="Unity3D.UnityEngine.UI" Version="2018.3.5.1" />
         <PackageReference Include="UnityEngine.Modules" Version="2020.3.38" IncludeAssets="compile"/>
         <Compile Remove="decompiled_lib\**" />
+        <Compile Remove="decompiled\**" />
+        <Compile Remove="decompiled*\**" />
+        <Compile Remove="**\Assembly-CSharp.cs" />
+        <Compile Remove="**\ILSpy*\**" />
+        <Compile Remove="**\dnSpy*\**" />
     </ItemGroup>
 
     <ItemGroup>
@@ -50,10 +55,20 @@
 
     <ItemGroup>
       <EmbeddedResource Remove="decompiled_lib\**" />
+      <EmbeddedResource Remove="decompiled\**" />
+      <EmbeddedResource Remove="decompiled*\**" />
+      <EmbeddedResource Remove="**\Assembly-CSharp.cs" />
+      <EmbeddedResource Remove="**\ILSpy*\**" />
+      <EmbeddedResource Remove="**\dnSpy*\**" />
     </ItemGroup>
 
     <ItemGroup>
       <None Remove="decompiled_lib\**" />
+      <None Remove="decompiled\**" />
+      <None Remove="decompiled*\**" />
+      <None Remove="**\Assembly-CSharp.cs" />
+      <None Remove="**\ILSpy*\**" />
+      <None Remove="**\dnSpy*\**" />
     </ItemGroup>
 
     <Target Name="BuildModFolder"

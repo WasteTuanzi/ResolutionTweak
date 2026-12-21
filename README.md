@@ -3,16 +3,16 @@
 [![Steam Workshop](https://img.shields.io/badge/Steam-Workshop-blue?logo=steam)](https://steamcommunity.com/sharedfiles/filedetails/?id=3770049925)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-A Rain World mod that adds custom resolution support and flexible scaling options.
+A Rain World mod that renders the game's finished frame at a modern display resolution while preserving its pixel-art look.
 
-## Features
+## Architecture (2.2)
 
-- **Custom Resolution** – Set any resolution you want: 1080p, 2K, 4K, or any custom width/height.
-- **Better Scaling** – Uses a pixel-art-friendly scaling technique that eliminates distortion from non-integer scaling.
-- **Four Scaling Modes** – Nearest Neighbor (no shader), Pixel Perfect Smooth (sharpness-adjustable hybrid), Pixel Edge Prediction (one RotSprite Scale2x pass + point sampling), or 5-Tap (Hyllian-style cross reconstruction, cheap and stable).
-- **Sharpness Control** – Adjust sharpness to your preference, from smooth to razor-sharp (Pixel Perfect Smooth mode only).
-- **In-Game Configuration** – All scaling settings are available in the Options menu.
-- **Any Aspect Ratio** – Works correctly at any aspect ratio, not just 16:9.
+Rain World keeps its logical resolution and its original Futile render texture. ResolutionTweak presents that texture through one material on the game's existing RawImage. The world, menus and HUD still share a frame. This preserves room visibility and the original UI layout. It cannot add native-resolution glyph detail or completely isolate translucent text from moving backgrounds.
+
+- The display adapter redirects display requests in `Options.OnLoadFinished` and `Menu.OptionsMenu.Update`. Other callers of Unity's Screen API stay independent.
+- The presenter uses one pass and allocates no intermediate render textures. When the source or window changes, it updates the shader and the mouse mapping from the same content rectangle.
+- In Windows windowed mode, enable **Resizable Window** to drag any edge or corner and preserve the client area's aspect ratio. **Target Width** remains editable. Dragging saves the width after 0.4 seconds of inactivity, within the existing 1366–7680 range.
+- The selected resolution button reports the current output size. Its bracketed ratio identifies the game's content preset. On an ultrawide display, a 16:9 game can fill the height and have black bars on the sides.
 
 ## Installation
 
@@ -28,162 +28,46 @@ Subscribe to the mod on the Steam Workshop. It will automatically download and i
 
 ### Linux / SteamOS / Steam Deck / Steam Machine
 
-Rain World is a Windows game, so on these systems it runs through Proton. By
-default Proton blocks the `winhttp.dll` proxy that BepInEx uses to start. If
-BepInEx never starts, **no code mod loads at all**: the REMIX page will say this
-mod has no configuration and OPTIONS will show only the vanilla resolutions.
-Enabling the mod's files in the REMIX list is separate from the BepInEx plugin
-actually running. That is not a bug in this mod.
+This release has been tested on Windows. Under Proton the Windows player uses the Windows shader bundle. The native Linux bundle is built separately. The Win32 drag handler is only installed in the Windows player. Proton, native Linux and handheld behaviour still need device testing.
 
-To allow BepInEx to load, set this Steam launch option for the game:
-
-```
-WINEDLLOVERRIDES="winhttp=n,b" %command%
-```
-
-Right-click Rain World in Steam → Properties → Launch Options. This is the
-setup used and tested on Linux (including Hyprland); Steam Deck and Steam
-Machine are not separately tested. See the
-[BepInEx Proton/Wine guide](https://docs.bepinex.dev/articles/advanced/proton_wine.html)
-for the equivalent `winecfg` method.
-
-To confirm that mods are actually loading, check whether this file exists:
-
-```
-~/.local/share/Steam/steamapps/common/Rain World/BepInEx/LogOutput.log
-```
-
-No log file means BepInEx did not start. If you still have problems, attach
-that log when opening an issue.
+If BepInEx does not start under Proton, check the [BepInEx Proton/Wine guide](https://docs.bepinex.dev/articles/advanced/proton_wine.html) and try the Steam launch option `WINEDLLOVERRIDES="winhttp=n,b" %command%`. Check `BepInEx/LogOutput.log` for load errors or shader warnings. Verify the actual size on the selected resolution button. Test fullscreen at the compositor's resolution, menu hit testing near each edge and the return to windowed mode.
 
 ## Configuration
 
-All settings are available in the **Options** menu after installation:
+Use Options or Remix. Fullscreen requests the desktop size with `FullScreenWindow`. Windowed mode computes height from the selected game preset. Windows limits requested sizes to the monitor work area, allowing for window decorations. A saved width can exceed the available space. The selected button shows the actual result.
 
-| Setting | Description |
-|---------|-------------|
-| `Target Width` | Desired width **in windowed mode only**. In fullscreen the largest display mode matching the game's aspect ratio is picked automatically; the control is greyed out and the auto value is shown instead. |
-| `Target Height` | Desired screen height (auto-matched) |
-| `Scaling Mode` | `Nearest`, `Smooth`, `EdgePred` or `FiveTap` (dropdown labels; full names in the Scaling Modes table below). The dropdown shows at most 4 rows and scrolls with the mouse wheel once the list grows past that. |
-| `Sharpness` | Adjust sharpness (1 = smooth, higher = sharper). **Smooth mode only** — greyed out in the other modes |
+The scaling dropdown displays three entries at a time. Scroll to see the fourth.
 
-### Scaling Modes
-
-| Mode (dropdown label) | Technique | Look | Cost |
-|------|-----------|------|------|
-| `Nearest` (Nearest Neighbor) | No scaling shader: `PixelPerfectSmooth` with `_TexelsPerPixel = 0` samples exactly at pixel centres (equivalent to point sampling) | Original pixel grid, no blending of any kind | 1 sample / pixel |
-| `Smooth` (Pixel Perfect Smooth) | Single-pass blend between nearest-neighbour and bilinear, transition band compressed by `_TexelsPerPixel` | Smooth, slight aliasing on hard edges | 1 sample / pixel |
-| `EdgePred` (Pixel Edge Prediction) | RotSprite (Aseprite algorithm) truncated after **one** Scale2x: transparent-pixel fixup → Scale2x → 2× image, then handed to the game with `FilterMode.Point` so the RawImage does the final nearest-neighbour stretch | Crispest, pixel grain fully preserved, no blur; higher cost than `Smooth` and may make UI text jitter slightly — recommended for pixel-art enthusiasts only | ~6.25 samples / pixel |
-| `FiveTap` (5-Tap (Hyllian)) | Single 5-Tap pass into a **2× intermediate image**, then point-sampled by the RawImage like `EdgePred`: one centre sample + four point samples at ±1/3 source texel, corner weights derived from centre/neighbour colour differences, weighted reconstruction with a `0.001` floor term | Softer than `Nearest` on diagonal/curved edges but never blurs the whole image, and unlike RotSprite it does not alter glyph shapes (no UI text jitter) | 5 samples / pixel |
-
-All modes are bit-compatible with the reference CPU implementation, except
-`FiveTap`, which is a GPU reconstruction filter with a 1-ulp tolerance in the
-normalisation (see `5-Tap.shader`).
-`EdgePred` and `FiveTap` use normal fragment shaders (any GPU); if the shader is
-missing the mod falls back (`EdgePred` → `Smooth`, `FiveTap` → `Nearest`) and
-logs one warning naming the loaded bundle.
-
-`FiveTap` is **not** a free-form post-process upscaler — it needs a 2× intermediate
-image, exactly like `EdgePred`:
-
-- The four neighbours sit only ±1/3 source texel away. Blitting straight from the
-  source to a screen that is not an integer multiple (e.g. 2304/1366 = 1.686×)
-  puts all five samples inside the **same** source texel: `ko` becomes 0, all
-  weights become 0, and the output collapses to the centre colour — i.e. exactly
-  `Nearest`, with no visible effect.
-- So the pass writes to a 2× render texture first (integer scale, weights are
-  meaningful), and the RawImage performs the final point-sampled stretch — the
-  same 2× pipeline as `EdgePred`, just one pass instead of two.
-- It calls for `_MainTex` with `FilterMode.Point` (the mod sets it) and `Clamp` wrap.
-- Expect a **gentle** result: it only blends across diagonal/curved edges; a
-  perfectly vertical or horizontal edge has symmetric weights and is left
-  untouched by design. It will never look as different from `Nearest` as `RotSprite` does.
-- It needs the rebuilt shader bundle (see *Building* below) — an old bundle simply
-  reports `5-Tap shader unavailable` once at startup and falls back to `Nearest`.
-
-`EdgePred` has no resampling phase at all — one source pixel maps to
-exactly one 2×2 block — so it never shimmers when the camera moves by
-sub-pixel amounts (parallax layers, smooth-camera mods). The trade-off: the
-final nearest-neighbour stretch only looks clean when the screen is close to
-2× the game resolution (the mod logs the exact factor on startup, e.g.
-`最近邻 ×1.423/×1.422`). Use `EdgePred` on 2K/4K displays or whenever that factor is
-close to 1; use `Pixel Perfect Smooth` when you need even grain at any screen
-size, or `Nearest Neighbor` for the rawest point-sampled look.
-
-## Startup & Display Notes
-
-- **Fullscreen width is automatic.** The plugin picks the largest display mode matching the game's selected aspect ratio (highest refresh rate wins ties). `Target Width` only applies to windowed mode and is greyed out in fullscreen — both in the Remix config screen and the in-game Options menu. The manual value stays in the config, so switching back to windowed restores it.
-- **Cursor visibility — the mod no longer touches the cursor.** A Steam comment reported that the mod removes the desktop mouse, making dev tools unusable. Earlier builds wrote `Cursor.visible` (first every frame, later only on state changes) to hide the system cursor in fullscreen. That whole layer — `SyncCursorVisibility()` and all five call sites (resolution apply, options loaded, config rebuilt, `OptionsMenu.Update`, `SetResolution` hook) — has been removed. The plugin never reads or writes `Cursor.visible` anymore. Vanilla manages the cursor on its own (`OptionsMenu`, `IntroRoll`, `RainWorldGame`, `OnLoadFinished`), so with the mod installed you now get exactly the same cursor behaviour as without it. This also eliminates any chance of the mod fighting vanilla and causing flicker. There is no config option and nothing to undo.
-- **Startup display state.** The game's bundled Player Settings request a fullscreen, native-resolution window; Unity creates the window from `HKCU\Software\Videocult\Rain World` (`Screenmanager Fullscreen mode Default`, `Use Native Default`) before any managed code runs, then applies the saved window state. That engine-level window creation happens before BepInEx loads plugins, so no C# hook can prevent the very first frame. The plugin detours all three managed entry points — `Screen.SetResolution(int,int,bool)`, `Screen.set_fullScreen` and `Screen.set_fullScreenMode` — and during startup (`OnModsInit` not yet run) suppresses attempts to switch a **windowed** config to fullscreen. A fullscreen config is detected from `Screen.fullScreen` at `Awake` and is deliberately left alone. The HelpingHand per-frame resolution hook, which starts running before `OnModsInit`, is removed as early as `Awake`. If the initial frame still flashes fullscreen on a given machine, use the Steam launch options `-screen-fullscreen 0 -screen-width <w> -screen-height <h>`, or set the registry `Default_*` values to windowed — both act before the engine creates the window.
-- **Resolution application on startup.** Options are mounted asynchronously. If they are not loaded yet at `OnModsInit`, the plugin skips the first `ApplyResolution()` entirely and waits for `Options.OnLoadFinished`, so the default `windowed = false` (i.e. `fullScreen = true`) can never be applied by mistake. Skipping that post-load re-application is what caused "always fullscreen regardless of config" in an earlier attempt, so it stays unconditional. A synchronous-load path (`optionsLoaded` already true at `OnModsInit`) applies once immediately instead.
-
-## Performance
-
-`ScalingMode` / `Sharpness` changes go through `Configurable<T>.OnChange`, which resolves a
-cached `RenderMode` and runs one `switch` that fixes the blit delegate, material, source
-filter mode, shader uniforms and 2× flag. The modes are:
-
-| Mode | Meaning |
-|------|---------|
-| `Unavailable` | Not initialised yet / unloading — don't take over rendering at all |
-| `Passthrough` | **Error short-circuit**: shaders missing or the plan itself threw — plain `Graphics.Blit` with no material, no uniforms, zero shader dependency |
-| `Nearest` | Material with `_TexelsPerPixel = 0`, point sampling |
-| `Smooth` | Material with sharpness, bilinear sampling |
-| `EdgePred` | Two-pass RotSprite ×2 |
-| `FiveTap` | One 5-Tap pass into a 2× render texture; point-sampled stretch by the RawImage |
-
-Any exception while rebuilding the plan, or a missing shader, short-circuits to
-`Passthrough` instead of leaving the per-frame path half-initialised. Strongly typed
-references to materials and render targets are cached when the plan is built / targets are
-recreated, so the blit methods need no `!` or null checks. Shader uniforms that only depend
-on source size are set when the targets are (re)created instead of every frame. Rendering
-math is unchanged, so output stays bit-identical for the original three modes
-(`FiveTap` is new and intentionally 1-ulp tolerant in its weight normalisation).
+| Mode | Sampling |
+|------|----------|
+| Nearest | Picks one source texel. Uneven pixel widths are inherent at fractional scales. |
+| Smooth | Uses one linear sample on D3D11 and blends four texels manually on other backends. The source remains point-filtered. Sharpness ranges from 1 to 100. |
+| EdgePred | Evaluates a Scale2x corner with contrast-relative colour tolerance. Clear decisions preserve source colours and ambiguous matches blend gradually. |
+| FiveTap | Combines a centre sample and four diagonal samples. Small colour differences are ignored and the centre retains weight when diagonal evidence is weak. |
 
 ## Compatibility
 
-- **Works with:** Most mods that don't modify resolution or scaling.
-- **Conflicts with:** Other resolution mods (e.g., Sharpener, NoMoreScreenBlur). Disable them before using ResolutionTweak.
+Missing or unsupported shaders fall back to the game's RawImage.
 
-## Supported Platforms
-
-| Platform | Status |
-|----------|--------|
-| Windows | ✅ Fully tested |
-| Linux | ✅ Tested on Linux/Hyprland with the Proton launch option above; Steam Deck and Steam Machine untested |
+- Input Display 2.3.1 uses physical mouse coordinates for hit testing and dragging. When loaded, its three affected methods use logical coordinates. To recover an offscreen position, move the cursor into the game and hold the configured position key.
+- Helping Hand checks the physical window against the logical resolution every update. For the recognised callback, ResolutionTweak skips that correction and preserves the original update chain. Other window management mods may still conflict.
+- Once the window settles, LateUpdate checks its dimensions and the Futile texture reference. Geometry and shader parameters change only when needed. Pending width or sharpness edits also check a save timer.
 
 ## Building from Source
 
-The mod ships the C# plugin and the world-scaler AssetBundle (`PixelPerfectSmooth` + `RotSprite` + `5-Tap`). Prebuilt bundles are included; rebuilding C# does not require the Unity Editor.
+### 1. Shader bundles
 
-### 1. Shader AssetBundle (Unity 2020.3.49f1)
+Prebuilt bundles are included. To rebuild both from `shaders/ResolutionTweakPresent.shader`, run the following command in PowerShell with your local Unity 2020.3.49f1 editor path.
 
-The bundle must be pre-built — it cannot be compiled at runtime.
+```powershell
+./tools/BuildPresent.ps1 -Unity 'E:\Unity\Editor\2020.3.49f1c1\Editor\Unity.exe'
+```
 
-1. Open the shader project in Unity 2020.3.49f1.
-2. Menu: `Assets → Build AssetBundles (Windows)`
-   (or `Build AssetBundles (Linux)` for the Linux bundle).
-3. The script builds to `ABOutput/`, self-checks the `PixelPerfectSmooth`,
-   `RotSprite` and `5-Tap` shader assets (printing every asset name inside the
-   bundle if one is missing), and **automatically exports** the bundle
-   to this repo's `assets/shaders/windows` (or `linux`).
-
-> The export path is hardcoded in `Assets/Editor/BuildAssetBundles.cs`
-> (`ModProjectDir`). If you move this repo, update that constant.
+The script uses an isolated project under `artifacts/present-unity`, checks the build log and exports to `assets/shaders/windows` and `assets/shaders/linux`. Rebuild the plugin after changing the bundles.
 
 ### 2. Plugin (dotnet)
 
-This repository does **not** ship Rain World's game assemblies. The two references
-the project needs must be generated from your own game install:
-
-- `lib/HOOKS-Assembly-CSharp.dll`
-- `lib/PUBLIC-Assembly-CSharp.dll`
-
-Both are produced from `RainWorld_Data/Managed/` with a publicizer (for example
-[BepInEx.AssemblyPublicizer](https://github.com/BepInEx/BepInEx.AssemblyPublicizer)),
-which makes the game's internal members accessible to the compiler. Place the two
-resulting files in `lib/` before building. `lib/RWInputDisplay.dll` is already
-included and needs no extra step.
+The project references `lib/HOOKS-Assembly-CSharp.dll` and `lib/PUBLIC-Assembly-CSharp.dll`. Use hook and publicized assemblies matching the installed game. InputDisplay is optional.
 
 1. Restore NuGet packages.
 2. Close the game (the DLL may be locked while it runs), then `dotnet build -c Release`.

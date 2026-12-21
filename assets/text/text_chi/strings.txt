@@ -1,12 +1,17 @@
 Tuanzi.ResolutionTweak-name|分辨率调整
-Tuanzi.ResolutionTweak-description|让雨世界支持自定义分辨率（1080p、2K、4K...），并修掉放大像素画时最碍眼的两个问题：模糊，以及非整数缩放带来的扭曲。全部可在游戏本体的选项菜单里配置。<LINE>- 全屏时自动选择显示器的最佳分辨率，目标宽度只影响窗口模式。<LINE>- 只保证 16:9 下正常工作，其他比例可能出现黑边或拉伸。<LINE>- Linux：理论上可用，但作者没有环境测试。<LINE>- Steam Deck：强制 16:10（内屏 1280x800），内屏提升有限，主要价值在接大屏时。<LINE>- 重要：与其他分辨率模组很可能冲突（如Sharpener），可能导致黑屏等严重后果。
+Tuanzi.ResolutionTweak-description|保持雨世界原有逻辑分辨率，在显示分辨率下对已完成的一帧做单趟呈现。四种像素艺术模式均可处理非整数倍缩放，不创建第二套 UI 层。<LINE>- 全屏使用显示器原生分辨率，目标宽度只影响窗口模式。<LINE>- Linux：理论上可用，但作者没有环境测试。<LINE>- Steam Deck 与 Steam Machine 未单独测试。<LINE>- 重要：与其他分辨率模组很可能冲突（如 Sharpener）。
 Resolution Settings|分辨率设置
 Sharpness:|清晰度:
 1 = Smooth, higher = Sharper|1=平滑，越高越锐利
 Target Width:|目标宽度:
 Target Width|目标宽度
 Target Height:|目标高度:
+Resizable Window:|等比调整窗口大小:
+Resizable Window|等比调整窗口大小
+Scaling Mode|缩放模式
+Width (auto)|目标宽度(自动)
 Mode Description:|模式说明:
+Mode|模式
 Sharpness|清晰度
 Current:|当前:
 Mode:|模式:
@@ -16,11 +21,10 @@ Scaling Mode:|缩放模式:
 Nearest Neighbor|最近邻
 Pixel Perfect Smooth|像素平滑
 Pixel Edge Prediction|像素边缘预测
-Nearest: No shader, point sampling|最近邻: 不使用着色器，点采样
-Smooth: Nearest/bilinear hybrid, sharpness adjustable|像素平滑: 最近邻与双线性混合，清晰度可调
-EdgePred: RotSprite 2x only, point sampled by the game|边缘预测: 只做一级 RotSprite，Point 采样交给游戏拉伸
+Nearest: Exact pixel centres, single pass|最近邻: 精确像素中心采样，单趟呈现
+Smooth: Sub-pixel smooth filter, sharpness adjustable|像素平滑: 亚像素柔和过滤，清晰度可调
 Capped by Display Height|上限为屏幕高度
-EdgePred Notice|「像素边缘预测」性能占用高于「像素完美平滑」，<LINE>且可能导致 UI 文字轻微抖动，仅推荐像素风爱好者使用。
 Fullscreen Auto|全屏自动
 5-Tap (Hyllian)|5-Tap（Hyllian）
-FiveTap: Hyllian 5-tap, cheap, needs integer scale|5-Tap: Hyllian 十字五点重建，廉价稳定，建议整数倍放大
+FiveTap: Single-pass 5-tap reconstruction, works at any scale|5-Tap: 单趟对角五点重建，任意倍率可用
+EdgePred: Scale2x with colour tolerance|边缘预测: 带色差容差的 Scale2x 像素补点

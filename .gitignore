@@ -491,8 +491,7 @@ ResolutionTweakCover/
 
 # 游戏程序集：编译需要，但属于游戏版权文件，不随仓库分发。
 # 获取方式见 README 的「Building from Source」一节。
-lib/*.dll
-!lib/RWInputDisplay.dll
+lib/
 
 # 内部工作记录（含本机绝对路径与调查细节）
 Agent.md

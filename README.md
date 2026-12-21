@@ -67,7 +67,7 @@ The script uses an isolated project under `artifacts/present-unity`, checks the 
 
 ### 2. Plugin (dotnet)
 
-The project references `lib/HOOKS-Assembly-CSharp.dll` and `lib/PUBLIC-Assembly-CSharp.dll`. Use hook and publicized assemblies matching the installed game. InputDisplay is optional.
+The project references local copies of `lib/HOOKS-Assembly-CSharp.dll` and `lib/PUBLIC-Assembly-CSharp.dll`. Use hook and publicized assemblies matching the installed game. The entire `lib/` directory is ignored by Git. Input Display and Helping Hand compatibility uses runtime discovery and does not require their DLLs to compile.
 
 1. Restore NuGet packages.
 2. Close the game (the DLL may be locked while it runs), then `dotnet build -c Release`.
